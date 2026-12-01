@@ -36,6 +36,7 @@ class MainActivity : Activity() {
     private lateinit var screens: Screens
     private lateinit var indicator: MicIndicatorView
     private lateinit var live: TextView
+    private lateinit var micStatus: TextView
     private lateinit var startBtn: TextView
     private lateinit var recBtn: TextView
     private lateinit var scroll: ScrollView
@@ -115,6 +116,11 @@ class MainActivity : Activity() {
         indicator = MicIndicatorView(this)
         indicator.layoutParams = Ui.lp(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 112))
         h.addView(indicator)
+
+        micStatus = Ui.text(this, "Press START", 12f, T.SUB)
+        micStatus.gravity = Gravity.CENTER
+        micStatus.layoutParams = Ui.lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        h.addView(micStatus)
 
         val btns = LinearLayout(this)
         btns.orientation = LinearLayout.HORIZONTAL
@@ -307,6 +313,7 @@ class MainActivity : Activity() {
             serviceOn = false
         }
         indicator.setLevels(e.micLevel, AppLinks.sentLevel())
+        updateMicStatus(e)
 
         val on = e.running
         live.text = if (on) "LIVE" else "OFF"
@@ -322,6 +329,31 @@ class MainActivity : Activity() {
             Toast.makeText(this, err, Toast.LENGTH_LONG).show()
         }
         screens.tick()
+    }
+
+    /** One line under the mic icon: is the mic really giving sound, and are the apps receiving it. */
+    private fun updateMicStatus(e: AudioEngine) {
+        val text: String
+        val color: Int
+        if (!e.running) {
+            text = "Press START"
+            color = T.SUB
+        } else if (e.noSignal) {
+            text = "NO MIC SIGNAL - mic is silent. Close other apps using the mic, or pick another device in the Mic tab"
+            color = T.PINK
+        } else {
+            val db = if (e.micLevel <= 0.00001f) -99 else (20.0 * Math.log10(e.micLevel.toDouble())).toInt()
+            val enabled = AppLinks.all.filter { it.enabled }
+            val apps = when {
+                enabled.isEmpty() -> "no app switched on"
+                enabled.any { it.connected } -> "apps connected"
+                else -> "waiting for app"
+            }
+            text = "Mic OK  " + (if (db <= -99) "silence" else "$db dB") + "  |  " + apps
+            color = if (db > -60) T.SIL else T.SUB
+        }
+        if (micStatus.text.toString() != text) micStatus.text = text
+        micStatus.setTextColor(color)
     }
 
     override fun onResume() {

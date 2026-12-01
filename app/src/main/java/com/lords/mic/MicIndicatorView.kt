@@ -5,8 +5,9 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.View
+import kotlin.math.log10
+import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sqrt
 
 /**
  * Silver mic in the middle. Left arcs glow red while your mic is picking up sound,
@@ -28,6 +29,12 @@ class MicIndicatorView(c: Context) : View(c) {
 
     init {
         setLayerType(LAYER_TYPE_SOFTWARE, null) // needed for the glow
+    }
+
+    /** Linear peak (0..1) -> meter position (0..1) on a -60 dB .. 0 dB scale, so quiet speech is visible too. */
+    private fun meter(v: Float): Float {
+        if (v <= 0f) return 0f
+        return ((20f * log10(max(v, 0.00001f)) + 60f) / 60f).coerceIn(0f, 1f)
     }
 
     fun setLevels(micLevel: Float, sentLevel: Float) {
@@ -64,8 +71,8 @@ class MicIndicatorView(c: Context) : View(c) {
         // arcs
         val cy = top + bh * 0.5f
         arc.strokeWidth = s * 0.04f
-        val m = sqrt(mic.coerceIn(0f, 1f))
-        val o = sqrt(sent.coerceIn(0f, 1f))
+        val m = meter(mic)
+        val o = meter(sent)
         for (i in 0 until 4) {
             val r = s * (0.31f + 0.1f * i)
             rect.set(cx - r, cy - r, cx + r, cy + r)

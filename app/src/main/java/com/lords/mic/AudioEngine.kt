@@ -41,6 +41,10 @@ class AudioEngine {
     /** Level (0..1) of the mic, for the left side of the mic icon. */
     @Volatile var micLevel = 0f
 
+    /** true when the mic gives only digital silence for 1.5 s (Android is blocking it, or the wrong device is picked). */
+    @Volatile var noSignal = false
+        private set
+
     @Volatile var running = false
         private set
 
@@ -220,6 +224,8 @@ class AudioEngine {
         var eqVersion = -1
         var fxIndex = -1
         var trackPlaying = false
+        var silentFrames = 0
+        noSignal = false
 
         try {
             if (btRoute) {
@@ -304,6 +310,8 @@ class AudioEngine {
                     outBuf[i] = (softClip(y) * 32767f).toInt().toShort()
                 }
                 micLevel = max(micPeak, micLevel * 0.85f)
+                if (micPeak == 0f) silentFrames++ else silentFrames = 0
+                noSignal = silentFrames > 150
 
                 // backing track on this phone (only when it is not sent to the apps)
                 if (localUsed) {
@@ -334,6 +342,7 @@ class AudioEngine {
             track.release()
             rec = null
             micLevel = 0f
+            noSignal = false
             stopRecording()
             appCtx?.let { Devices.releaseRoute(it) }
         }
