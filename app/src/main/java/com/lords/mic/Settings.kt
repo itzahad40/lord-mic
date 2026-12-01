@@ -7,11 +7,11 @@ import android.content.Context
  * the UI writes them, and they are saved to SharedPreferences when the app goes to the background.
  */
 object Settings {
-    @Volatile var gainDb = 18            // 0 .. 40
+    @Volatile var gainDb = 0             // 0 dB unity; 0 .. 100
     @Volatile var volumePct = 100        // 0 .. 100
     @Volatile var delayMs = 0            // 0 .. 1000 (steps of 10)
     @Volatile var extraOn = false
-    @Volatile var extraGainDb = 12       // 0 .. 30
+    @Volatile var extraGainDb = 0        // 0 dB unity; 0 .. 100
     @Volatile var fxIndex = 0            // see VoiceFx.NAMES
     @Volatile var fxAmountPct = 60       // 0 .. 100
     @Volatile var musicVolPct = 70       // 0 .. 100

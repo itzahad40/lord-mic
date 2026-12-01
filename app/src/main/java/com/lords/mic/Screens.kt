@@ -100,7 +100,7 @@ class Screens(private val a: MainActivity) {
         r.addView(Ui.sectionTitle(a, "Input device"))
         val devCard = Ui.card(a)
         val devs = Devices.inputs(a)
-        devCard.addView(Ui.radioRow(a, "Auto", "Let Android choose", Settings.inputKey.isEmpty()) {
+        devCard.addView(Ui.radioRow(a, "Auto", "Use a connected mic, or the phone mic", Settings.inputKey.isEmpty()) {
             Settings.inputKey = ""
             Core.engine.setInputDevice(null)
             a.show(1)
@@ -140,7 +140,7 @@ class Screens(private val a: MainActivity) {
 
         ex.addView(Ui.gap(a, 6))
         ex.addView(
-            Ui.sliderRow(a, "Extra mic gain", 0, 30, 1, Settings.extraGainDb, { "+$it dB" }) { Settings.extraGainDb = it }
+            Ui.sliderRow(a, "Extra mic gain", 0, 100, 1, Settings.extraGainDb, { "+$it dB" }) { Settings.extraGainDb = it }
         )
         ex.addView(
             Ui.text(
@@ -185,7 +185,7 @@ class Screens(private val a: MainActivity) {
 
         r.addView(Ui.sectionTitle(a, "Amplifier"))
         val amp = Ui.card(a)
-        amp.addView(Ui.sliderRow(a, "Gain", 0, 40, 1, Settings.gainDb, { "+$it dB" }) { Settings.gainDb = it })
+        amp.addView(Ui.sliderRow(a, "Gain", 0, 100, 1, Settings.gainDb, { "+$it dB" }) { Settings.gainDb = it })
         amp.addView(Ui.sliderRow(a, "Volume", 0, 100, 1, Settings.volumePct, { "$it%" }) { Settings.volumePct = it })
         amp.addView(
             Ui.sliderRow(a, "Delay", 0, 1000, 10, Settings.delayMs, { "$it ms" }) { Settings.delayMs = it }

@@ -20,9 +20,9 @@ class Preset(
 object Presets {
 
     private val builtins = listOf(
-        Preset("Flat", 12, 100, 0, 12, intArrayOf(0, 0, 0, 0, 0, 0), 0, 60, true),
-        Preset("Stage", 18, 100, 0, 12, intArrayOf(3, 2, -1, 2, 3, 2), 1, 40, true),
-        Preset("Podcast", 14, 100, 0, 12, intArrayOf(4, 2, 0, 3, 1, -2), 0, 60, true)
+        Preset("Flat", 0, 100, 0, 0, intArrayOf(0, 0, 0, 0, 0, 0), 0, 60, true),
+        Preset("Stage", 0, 100, 0, 0, intArrayOf(3, 2, -1, 2, 3, 2), 1, 40, true),
+        Preset("Podcast", 0, 100, 0, 0, intArrayOf(4, 2, 0, 3, 1, -2), 0, 60, true)
     )
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("lordsmic", Context.MODE_PRIVATE)

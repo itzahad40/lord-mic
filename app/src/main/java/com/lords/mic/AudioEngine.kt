@@ -84,7 +84,7 @@ class AudioEngine {
                 r.release()
                 return "Mic could not start (permission missing, or another app is using the mic)"
             }
-            val dev = inputDevice ?: Devices.find(ctx, Settings.inputKey)
+            val dev = inputDevice ?: Devices.find(ctx, Settings.inputKey) ?: Devices.defaultInput(ctx)
             if (dev != null) r.setPreferredDevice(dev)
 
             // local playback of the backing track (only used when "Send music to apps" is off)
@@ -180,7 +180,11 @@ class AudioEngine {
 
     val isRecording: Boolean get() = synchronized(wavLock) { wav != null }
 
-    private fun loop(r: AudioRecord, track: AudioTrack, extra: AudioRecord?) {
+    private fun loop(
+        r: AudioRecord,
+        track: AudioTrack,
+        extra: AudioRecord?
+    ) {
         val maxDelay = SAMPLE_RATE // 1 s
         val delayBuf = FloatArray(maxDelay)
         var wp = 0
@@ -253,7 +257,6 @@ class AudioEngine {
                     x = fx.process(x)
                     gain += (targetGain - gain) * 0.002f
                     x *= gain * vol
-                    x = softClip(x)
 
                     delayBuf[wp] = x
                     var rp = wp - delaySamples
@@ -266,11 +269,11 @@ class AudioEngine {
                         if (toApps) {
                             y += musicBuf[i] * musicVol
                         } else {
-                            localBuf[i] = (softClip(musicBuf[i] * musicVol) * 32767f).toInt().coerceIn(-32768, 32767).toShort()
+                            localBuf[i] = (softClip(musicBuf[i] * musicVol) * 32767f).toInt().toShort()
                             localUsed = true
                         }
                     }
-                    outBuf[i] = (softClip(y) * 32767f).toInt().coerceIn(-32768, 32767).toShort()
+                    outBuf[i] = (softClip(y) * 32767f).toInt().toShort()
                 }
                 micLevel = max(micPeak, micLevel * 0.85f)
 
@@ -307,7 +310,7 @@ class AudioEngine {
         }
     }
 
-    /** Smooth limiter: linear below 0.8, then tanh so the output never clips harshly. */
+    /** Smoothly soft-clips peaks above 0.8 without a hard limiter. */
     private fun softClip(x: Float): Float {
         val a = abs(x)
         if (a < 0.8f) return x
