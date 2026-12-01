@@ -55,6 +55,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Settings.load(this)
+        Settings.inputKey = "" // every launch starts on Auto: a connected headset / neckband, else the phone mic
+        Devices.watch(this)
         screens = Screens(this)
 
         val root = LinearLayout(this)
@@ -326,11 +328,13 @@ class MainActivity : Activity() {
         super.onResume()
         // the service may still be running from before: remember that
         if (Core.engine.running) serviceOn = true
+        Devices.onChanged = { if (tab == 1) show(1) }
         handler.post(ticker)
     }
 
     override fun onPause() {
         handler.removeCallbacks(ticker)
+        Devices.onChanged = null
         Settings.save(this)
         super.onPause()
     }

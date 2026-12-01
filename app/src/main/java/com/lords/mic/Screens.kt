@@ -1,14 +1,19 @@
 package com.lords.mic
 
 import android.app.AlertDialog
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 
@@ -100,26 +105,53 @@ class Screens(private val a: MainActivity) {
         r.addView(Ui.sectionTitle(a, "Input device"))
         val devCard = Ui.card(a)
         val devs = Devices.inputs(a)
-        devCard.addView(Ui.radioRow(a, "Auto", "Use a connected mic, or the phone mic", Settings.inputKey.isEmpty()) {
-            Settings.inputKey = ""
-            Core.engine.setInputDevice(null)
-            a.show(1)
-        })
-        for (d in devs) {
-            devCard.addView(Ui.radioRow(a, d.label, null, Settings.inputKey == d.key) {
-                Settings.inputKey = d.key
-                Core.engine.setInputDevice(d.info)
+        val cur = Devices.resolveDev(a, Settings.inputKey)
+
+        val spinner = Spinner(a)
+        val adapter = object : ArrayAdapter<String>(
+            a, android.R.layout.simple_spinner_item, devs.map { it.label }
+        ) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getView(position, convertView, parent) as TextView
+                v.setTextColor(Color.WHITE)
+                v.textSize = 15f
+                return v
+            }
+
+            override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getDropDownView(position, convertView, parent) as TextView
+                v.setTextColor(if (devs[position].key == cur?.key) T.RED else Color.WHITE)
+                v.textSize = 15f
+                v.setBackgroundColor(T.CARD)
+                v.setPadding(Ui.dp(a, 14), Ui.dp(a, 12), Ui.dp(a, 14), Ui.dp(a, 12))
+                return v
+            }
+        }
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinner.adapter = adapter
+        spinner.backgroundTintList = ColorStateList.valueOf(T.RED)
+        spinner.setPopupBackgroundDrawable(Ui.shape(a, T.CARD, 10f, T.LINE, 1f))
+        val curIndex = devs.indexOfFirst { it.key == cur?.key }.coerceAtLeast(0)
+        spinner.setSelection(curIndex, false)
+        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                if (pos !in devs.indices || pos == curIndex) return
+                Settings.inputKey = devs[pos].key
+                Core.engine.setInputDevice(devs[pos].info)
                 a.show(1)
-            })
+            }
+
+            override fun onNothingSelected(p: AdapterView<*>?) {}
         }
-        if (Settings.inputKey.isNotEmpty() && devs.none { it.key == Settings.inputKey }) {
-            devCard.addView(Ui.text(a, "Saved device is not connected right now", 12f, T.PINK))
-        }
-        val refresh = Ui.chip(a, "Refresh devices", false)
-        refresh.setOnClickListener { a.show(1) }
-        val rp = refresh.layoutParams as LinearLayout.LayoutParams
-        rp.topMargin = Ui.dp(a, 8)
-        devCard.addView(refresh)
+        devCard.addView(spinner, Ui.lp(LinearLayout.LayoutParams.MATCH_PARENT, wrap))
+        devCard.addView(
+            Ui.text(
+                a,
+                "Phone mic is used by default. A wired headset, neckband, USB or Bluetooth mic shows up here " +
+                    "with its name as soon as it is connected and is selected automatically.",
+                12f, T.SUB
+            )
+        )
         r.addView(devCard)
 
         r.addView(Ui.sectionTitle(a, "Extra mic"))

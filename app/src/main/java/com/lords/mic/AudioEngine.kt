@@ -7,6 +7,8 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
+import android.os.Handler
+import android.os.Looper
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
@@ -49,6 +51,8 @@ class AudioEngine {
     @Volatile private var thread: Thread? = null
     @Volatile private var rec: AudioRecord? = null
     @Volatile private var inputDevice: AudioDeviceInfo? = null
+    @Volatile private var appCtx: Context? = null
+    @Volatile private var btRoute = false
 
     private val wavLock = Any()
     private var wav: WavWriter? = null
@@ -56,9 +60,20 @@ class AudioEngine {
     /** Switches the mic device while running (and remembers it for the next start). */
     fun setInputDevice(d: AudioDeviceInfo?) {
         inputDevice = d
+        val c = appCtx
+        if (running && c != null) Devices.prepareRoute(c, d)
         try {
             rec?.setPreferredDevice(d)
         } catch (_: Throwable) {
+        }
+        if (running && d != null && Devices.isBluetooth(d)) {
+            // the Bluetooth channel needs a moment to open, then the mic is pointed at it again
+            Handler(Looper.getMainLooper()).postDelayed({
+                try {
+                    rec?.setPreferredDevice(d)
+                } catch (_: Throwable) {
+                }
+            }, 900)
         }
     }
 
@@ -66,6 +81,7 @@ class AudioEngine {
     @Synchronized
     fun start(ctx: Context): String? {
         if (running) return null
+        appCtx = ctx.applicationContext
 
         val minIn = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val minOut = AudioTrack.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -84,7 +100,11 @@ class AudioEngine {
                 r.release()
                 return "Mic could not start (permission missing, or another app is using the mic)"
             }
-            val dev = inputDevice ?: Devices.find(ctx, Settings.inputKey) ?: Devices.defaultInput(ctx)
+            // the chosen mic if it is connected, otherwise a connected headset / neckband, otherwise the phone mic
+            val dev = Devices.resolve(ctx, Settings.inputKey)
+            inputDevice = dev
+            btRoute = dev != null && Devices.isBluetooth(dev)
+            Devices.prepareRoute(ctx, dev)
             if (dev != null) r.setPreferredDevice(dev)
 
             // local playback of the backing track (only used when "Send music to apps" is off)
@@ -161,6 +181,7 @@ class AudioEngine {
         thread = null
         stopRecording()
         micLevel = 0f
+        appCtx?.let { Devices.releaseRoute(it) }
     }
 
     /** Starts writing the final output (voice + backing track) to a WAV file. */
@@ -201,6 +222,13 @@ class AudioEngine {
         var trackPlaying = false
 
         try {
+            if (btRoute) {
+                try {
+                    Thread.sleep(800) // let the Bluetooth channel open
+                    r.setPreferredDevice(inputDevice)
+                } catch (_: Throwable) {
+                }
+            }
             r.startRecording()
             extra?.startRecording()
             while (running) {
@@ -307,6 +335,7 @@ class AudioEngine {
             rec = null
             micLevel = 0f
             stopRecording()
+            appCtx?.let { Devices.releaseRoute(it) }
         }
     }
 
